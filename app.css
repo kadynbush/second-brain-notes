@@ -67,3 +67,5 @@ dialog h2{font-size:24px}dialog form{display:grid;gap:10px;min-height:0;grid-tem
  #back{display:inline-flex}h1{font-size:21px}
  header{grid-template-columns:minmax(0,1fr) auto auto;gap:8px}#sync{grid-row:1;grid-column:2}#new{grid-row:1;grid-column:3}#q{grid-column:1/-1;grid-row:2}#chips{grid-column:1/-1}
 }
+
+#list h3{margin:0;padding:14px 14px 6px;font-size:14px;font-weight:600;color:var(--soft)}

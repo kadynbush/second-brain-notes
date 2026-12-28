@@ -6,7 +6,7 @@ const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement
 const btn = (t, f, c = '') => el('button', { type: 'button', textContent: t, className: c, onclick: f });
 const uid = () => crypto.randomUUID();
 const WRITE = { Ideas: 'Human/Ideas', Journal: 'Human/Journal', Thoughts: 'Human/Thoughts', Inbox: 'Inbox' }, PICS = 'Human/Attachments';
-const VIEWS = [['All', ''], ['Mine', 'Human'], ['Inbox', 'Inbox'], ['Apple Notes', 'Apple Notes'], ["Claude's", 'Machine']];
+const VIEWS = [['All', ''], ['My notes', 'Human'], ['Inbox', 'Inbox'], ["Claude's", 'Machine']];
 const UNDO = 8000;
 
 /* ---------- storage on this device ---------- */
@@ -24,7 +24,17 @@ const STAMP = /^\d{4}-\d\d-\d\d \d{4} (?=\S)/;
 const show = n => base(n).replace(STAMP, '') || 'Untitled';
 const front = t => t.match(/^\ufeff?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/)?.[0] || '';
 const body = n => n.text.slice(front(n.text).length).replace(/^\s*\n/, '');
-const when = n => { const m = !n.edited && front(n.text).match(/^modified:\s*(\d{4}-\d\d-\d\d)/m); return m ? new Date(m[1] + 'T12:00') : new Date(n.m); };
+const when = n => { const m = front(n.text).match(/^modified:\s*(\d{4}-\d\d-\d\d)(?:T(\d\d:\d\d))?/m); return m ? new Date(m[1] + 'T' + (m[2] || '12:00')) : new Date(n.m); };
+const pinned = n => /^pinned:\s*true\s*$/m.test(front(n.text));
+/** Sets (or with null removes) one property at the top of a note, leaving the rest untouched. */
+function prop(t, k, v) {
+  const f = front(t), re = new RegExp("^" + k + ":.*(?:\\r?\\n|$)", "m"), line = v == null ? "" : k + ": " + v + "\n";
+  if (!f) return v == null ? t : "---\n" + line + "---\n" + t;
+  const g = re.test(f) ? f.replace(re, () => line) : f.replace(/^(\ufeff?---\r?\n)/, a => a + line);
+  return (/^\ufeff?---\s*---\s*$/.test(g) ? "" : g) + t.slice(f.length);
+}
+const now = () => { const d = new Date(); return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate()) + "T" + two(d.getHours()) + ":" + two(d.getMinutes()); };
+const touchDate = t => /^modified:/m.test(front(t)) ? prop(t, "modified", now()) : t;
 const day = d => isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const plain = s => s.replace(/<[^>]+>|\[[ xX]\]|!?\[\[|\]\]|[#*_`>|]/g, '').replace(/\s+/g, ' ').trim();
 const clean = s => s.replace(/[\\/:*?"<>|#^[\]\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').slice(0, 80).trim();
@@ -41,12 +51,13 @@ function list() {
   const q = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean), d = VIEWS[view][1];
   let a = live().filter(n => !d || n.dir === d || n.dir.startsWith(d + '/'));
   if (q.length) a = a.map(n => { const t = show(n).toLowerCase(), all = t + '\n' + n.dir.toLowerCase() + '\n' + n.text.toLowerCase(); return q.every(w => all.includes(w)) ? [n, t === q.join(' ') ? -1 : q.every(w => t.includes(w)) ? 0 : 1] : 0; }).filter(Boolean).sort((x, y) => x[1] - y[1] || when(y[0]) - when(x[0])).map(x => x[0]);
-  else a.sort((x, y) => when(y) - when(x));
+  else a.sort((x, y) => pinned(y) - pinned(x) || when(y) - when(x));
+  const pins = q.length ? 0 : a.filter(pinned).length; let row = -1;
   $('list').replaceChildren(...a.slice(0, shown).map(n => {
     let p = plain(body(n)); const t = show(n); if (p.startsWith(t)) p = p.slice(t.length).trim();
     if (q.length) { const i = p.toLowerCase().indexOf(q[0]); if (i > 40) p = '\u2026' + p.slice(i - 25); }
     const b = el('button', { type: 'button', onclick: () => go(n) }, el('b', { textContent: t }), el('small', { textContent: [n.err || (n.dirty && 'Waiting to sync'), day(when(n)), p.slice(0, 120)].filter(Boolean).join(' \u00b7 ') }));
-    b.setAttribute('aria-current', cur === n); return el('li', {}, b);
+    row++; b.setAttribute('aria-current', cur === n); return el('li', {}, ...(pins && row === 0 ? [el('h3', { textContent: 'Pinned' })] : pins && row === pins ? [el('h3', { textContent: 'Notes' })] : []), b);
   }));
   $('more').hidden = a.length <= shown;
   $('msg').hidden = a.length > 0; $('msg').textContent = q.length ? 'No notes match that search.' : notes.size ? 'Nothing here yet. Press Write to add the first note.' : conf ? 'Copying your notes to this device\u2026' : 'No notes on this device yet.';
@@ -59,8 +70,8 @@ async function go(n) { if (ed) await done(); if (notes.has(n.k) && !n.gone) read
 function read(n) {
   clearPane(); cur = n; ed = null; list(); document.body.classList.add('open'); pane.className = 'read';
   const b = el('div', { id: 'body' });
-  pane.replaceChildren(el('div', { className: 'bar' }, Object.assign(btn('Back', shut), { id: 'back' }), btn('Edit', () => edit(n)), btn('Delete', () => bin(n), 'bad')),
-    el('h2', { textContent: show(n) }), el('p', { className: 'meta', textContent: [n.dir.replace(/^Human\//, '') || 'Top of the vault', day(when(n)), n.dirty ? 'Saved here, waiting to sync' : ''].filter(Boolean).join(' \u00b7 ') }), b);
+  pane.replaceChildren(el('div', { className: 'bar' }, Object.assign(btn('Back', shut), { id: 'back' }), btn('Edit', () => edit(n)), btn(pinned(n) ? 'Unpin' : 'Pin', () => change(n, { text: prop(n.text, 'pinned', pinned(n) ? null : 'true') }).then(() => { read(n); soon(); }, lost)), btn('Delete', () => bin(n), 'bad')),
+    el('h2', { textContent: show(n) }), el('p', { className: 'meta', textContent: [n.dir.replace(/^Human\/(Notes\/)?/, '') || 'Top of the vault', day(when(n)), n.dirty ? 'Saved here, waiting to sync' : ''].filter(Boolean).join(' \u00b7 ') }), b);
   paint(b, n);
 }
 function shut() { clearPane(); cur = ed = null; document.body.classList.remove('open'); list(); blank(); }
@@ -70,7 +81,7 @@ function paint(b, n) {
   let t = body(n); const h = t.match(/^\s*# (.+)\r?\n?/); if (h && h[1].trim() === show(n)) t = t.replace(h[0], '');
   b.innerHTML = DOMPurify.sanitize(marked.parse(t, { gfm: true, breaks: true }), { FORBID_TAGS: ['style', 'form', 'button', 'textarea', 'select', 'iframe', 'img', 'svg', 'audio', 'video'], FORBID_ATTR: ['style', 'id', 'class', 'name'] });
   const ticks = [...b.querySelectorAll('input')], can = ticks.length === (n.text.match(TICK) || []).length;
-  ticks.forEach((i, x) => { if (i.type !== 'checkbox') return i.remove(); i.disabled = !can; i.setAttribute('aria-label', plain(i.parentElement.textContent).slice(0, 80) || 'Item'); i.onchange = () => { let c = 0; change(n, { text: n.text.replace(TICK, (m, a, v, z) => c++ === x ? a + (i.checked ? 'x' : ' ') + z : m) }).then(() => { list(); soon(1500); }, lost); }; });
+  ticks.forEach((i, x) => { if (i.type !== 'checkbox') return i.remove(); i.disabled = !can; i.setAttribute('aria-label', plain(i.parentElement.textContent).slice(0, 80) || 'Item'); i.onchange = () => { let c = 0; change(n, { text: touchDate(n.text.replace(TICK, (m, a, v, z) => c++ === x ? a + (i.checked ? 'x' : ' ') + z : m)) }).then(() => { list(); soon(1500); }, lost); }; });
   b.querySelectorAll('a').forEach(a => { if (/^https?:\/\//.test(a.getAttribute('href') || '')) { a.target = '_blank'; a.rel = 'noopener noreferrer'; } else a.removeAttribute('href'); });
   b.querySelectorAll('table').forEach(x => { const w = el('div', { className: 'tb' }); x.replaceWith(w); w.append(x); });
   const w = document.createTreeWalker(b, 4), ns = []; while (w.nextNode()) if (!w.currentNode.parentElement.closest('code')) ns.push(w.currentNode);
@@ -111,7 +122,7 @@ function edit(n, isNew) {
   clearPane(); cur = n; ed = { n, isNew, was: { name: n.name, text: n.text, dir: n.dir, dirty: n.dirty, m: n.m, edited: n.edited, rev: n.rev }, fm: front(n.text) };
   document.body.classList.add('open'); pane.className = 'write';
   const src = isNew ? '' : body(n), title = el('input', { id: 'title', value: isNew ? '' : show(n), placeholder: 'Title', autocomplete: 'off', maxLength: 80 }), text = el('textarea', { id: 'text', value: src, placeholder: 'Start writing\u2026' }), sel = el('select', { id: 'folder' });
-  const opts = { ...WRITE }; if (!Object.values(opts).includes(n.dir)) opts[n.dir || 'Top of the vault'] = n.dir;
+  const opts = { ...WRITE }; [...new Set(live().map(x => x.dir))].filter(d => d.startsWith('Human/Notes/') && !/Attachments$/.test(d)).sort().forEach(d => opts[d.slice(12)] = d); if (!Object.values(opts).includes(n.dir)) opts[n.dir || 'Top of the vault'] = n.dir;
   sel.append(...Object.entries(opts).map(([k, v]) => el('option', { value: v, textContent: k }))); sel.value = n.dir;
   title.setAttribute('aria-label', 'Title'); text.setAttribute('aria-label', 'Note'); sel.setAttribute('aria-label', 'Folder');
   const state = el('p', { id: 'state', textContent: 'Saves on this device as you type.' });
@@ -120,7 +131,7 @@ function edit(n, isNew) {
     clearTimeout(saveT); if (!E.touched) return;
     const old = E.was.name.match(STAMP)?.[0] || (isNew ? n.name.match(STAMP)[0] : ''), t = clean(title.value) || clean(plain(text.value).slice(0, 50)) || 'Untitled';
     const p = { dir: sel.value, name: title.value === E.title0 ? E.was.name : free(old + t, n) + '.md' };
-    if (text.value !== E.start || isNew) p.text = E.fm + text.value; else p.text = E.was.text;
+    if (text.value !== E.start || isNew) p.text = touchDate(E.fm + text.value); else p.text = E.was.text;
     notes.set(n.k, n); await change(n, p); state.textContent = 'Saved on this device.';
   };
   E.title0 = isNew ? null : title.value;
