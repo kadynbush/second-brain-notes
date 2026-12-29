@@ -1,6 +1,6 @@
 @font-face{font-family:Rubik;src:url(lib/rubik.woff2) format("woff2");font-weight:300 900;font-display:swap}
 @font-face{font-family:Rubik;src:url(lib/rubik-ext.woff2) format("woff2");font-weight:300 900;font-display:swap;unicode-range:U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF,U+20A0-20C0}
-:root{color-scheme:light dark;--bg:light-dark(#fffdf6,#0c2427);--ink:light-dark(#14292b,#eef3ea);--soft:light-dark(#546668,#a3b8b6);--line:light-dark(#dcdccd,#24464a);--teal:light-dark(#0f4c52,#07191b);--pick:light-dark(#e3efe9,#17393d);--link:light-dark(#0b6b74,#7fd6d6);--gold:#ffbf3c;--bad:light-dark(#a5271c,#ff9d8f)}
+:root{--top:env(safe-area-inset-top,0px);--clear:min(18px,var(--top)); /* iPhones blur a little below the status bar too, so keep clear of it */color-scheme:light dark;--bg:light-dark(#fffdf6,#0c2427);--ink:light-dark(#14292b,#eef3ea);--soft:light-dark(#546668,#a3b8b6);--line:light-dark(#dcdccd,#24464a);--teal:light-dark(#0f4c52,#07191b);--pick:light-dark(#e3efe9,#17393d);--link:light-dark(#0b6b74,#7fd6d6);--gold:#ffbf3c;--bad:light-dark(#a5271c,#ff9d8f)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
@@ -8,7 +8,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-
 button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;min-height:44px;border:0;border-radius:10px;background:none;padding:0 14px}
 :focus-visible{outline:3px solid var(--gold);outline-offset:1px}
-header{background:var(--teal);color:#fff;padding:calc(12px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;align-items:center}
+header{background:var(--teal);color:#fff;padding:calc(12px + var(--top) + var(--clear)) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px 14px;align-items:center}
 h1{font-size:24px;line-height:1.05;font-weight:600;margin:0}
 #q{width:100%;height:44px;border:0;border-radius:10px;padding:0 14px;background:#ffffff24;color:#fff}
 #q::placeholder{color:#ffffffc4}
@@ -63,7 +63,9 @@ dialog h2{font-size:24px}dialog form{display:grid;gap:10px;min-height:0;grid-tem
 @media(max-width:699px){
  main{grid-template-columns:minmax(0,1fr)}#side{border:0}
  #pane{display:none}body.open #pane{display:block}body.open #side,body.open header{display:none}
- body.open{grid-template-rows:minmax(0,1fr)}body.open #pane{padding-top:calc(12px + env(safe-area-inset-top,0px))}
+ body.open{grid-template-rows:minmax(0,1fr)}body.open #pane{padding-top:calc(12px + var(--top) + var(--clear))}
+ body.swipe{grid-template-rows:auto minmax(0,1fr)!important}body.swipe header{display:grid!important}body.swipe #side{display:block!important}
+ body.swipe #pane{position:fixed;inset:0;z-index:2;background:var(--bg);box-shadow:0 0 24px #0006}
  #back{display:inline-flex}h1{font-size:21px}
  header{grid-template-columns:minmax(0,1fr) auto auto;gap:8px}#sync{grid-row:1;grid-column:2}#new{grid-row:1;grid-column:3}#q{grid-column:1/-1;grid-row:2}#chips{grid-column:1/-1}
 }

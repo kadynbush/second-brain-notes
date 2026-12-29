@@ -65,7 +65,8 @@ function list() {
 
 /* ---------- reading ---------- */
 let urls = [];
-function clearPane() { urls.forEach(URL.revokeObjectURL); urls = []; pane.scrollTop = 0; }
+let sideY = 0; /* where the list was scrolled to when a note was opened */
+function clearPane() { if (!document.body.classList.contains('open')) sideY = $('side').scrollTop; urls.forEach(URL.revokeObjectURL); urls = []; pane.scrollTop = 0; }
 async function go(n) { if (ed) await done(); if (notes.has(n.k) && !n.gone) read(n); }
 function read(n) {
   clearPane(); cur = n; ed = null; list(); document.body.classList.add('open'); pane.className = 'read';
@@ -74,7 +75,25 @@ function read(n) {
     el('h2', { textContent: show(n) }), el('p', { className: 'meta', textContent: [n.dir.replace(/^Human\/(Notes\/)?/, '') || 'Top of the vault', day(when(n)), n.dirty ? 'Saved here, waiting to sync' : ''].filter(Boolean).join(' \u00b7 ') }), b);
   paint(b, n);
 }
-function shut() { clearPane(); cur = ed = null; document.body.classList.remove('open'); list(); blank(); }
+function shut() { clearPane(); cur = ed = null; document.body.classList.remove('open'); list(); blank(); $('side').scrollTop = sideY; }
+/** On a phone, dragging a note from the left edge goes back to the list, saving first if it was being edited. */
+function swipeBack() {
+  const c = document.body.classList, small = matchMedia('(max-width:699px)'); let s = null, busy = false;
+  const move = x => { pane.style.transform = 'translateX(' + x + 'px)'; };
+  const settle = async back => {
+    busy = true; pane.style.transition = 'transform .2s ease-out'; move(back ? innerWidth : 0); await new Promise(r => setTimeout(r, 210));
+    try { if (back) { const was = ed; if (was) await done(); if (c.contains('open')) shut(); if (was) soon(0); } } catch { /* done() already said it couldn't save; the note stays open */ }
+    pane.style.transition = pane.style.transform = ''; c.remove('swipe'); busy = false;
+  };
+  pane.addEventListener('touchstart', e => { const t = e.touches[0]; if (s?.on) { s = null; settle(false); } else s = !busy && e.touches.length === 1 && t.clientX < 32 && small.matches && c.contains('open') ? { x: t.clientX, y: t.clientY, dx: 0, at: e.timeStamp, on: false } : null; }, { passive: true });
+  pane.addEventListener('touchmove', e => {
+    if (!s) return; const t = e.touches[0], dx = t.clientX - s.x, dy = Math.abs(t.clientY - s.y);
+    if (!s.on) { if (dy > 10 && dy >= dx || dx < -10) return s = null; if (dx < 8 || dx <= dy) return; s.on = true; document.activeElement?.blur(); c.add('swipe'); $('side').scrollTop = sideY; }
+    e.preventDefault(); s.dx = Math.max(0, dx); s.end = e.timeStamp; move(s.dx);
+  }, { passive: false });
+  const end = e => { if (!s?.on) return s = null; const { dx, at, end } = s; s = null; settle(e.type === 'touchend' && (dx > innerWidth * .35 || dx > 40 && dx / Math.max(1, end - at) > .4)); };
+  pane.addEventListener('touchend', end); pane.addEventListener('touchcancel', end);
+}
 function blank() { pane.className = ''; pane.replaceChildren(el('div', { id: 'empty' }, el('h2', { textContent: 'What\u2019s on your mind?' }), el('p', { textContent: 'Pick a note to read it, or start a new one. It works with no signal and syncs to your Second Brain when you\u2019re back online.' }), el('div', { className: 'bar' }, btn('Write a note', write, 'go')))); }
 const TICK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\](?=\s|$))/gm;
 function paint(b, n) {
@@ -307,7 +326,7 @@ function scanned(code) {
 /* ---------- start ---------- */
 (async () => {
   const code = location.hash.length > 20 ? location.hash.slice(1) : ''; if (code) history.replaceState(null, '', location.pathname);
-  chips(); blank();
+  chips(); blank(); swipeBack();
   try { db = await openDb(); } catch { $('msg').textContent = 'This browser won\u2019t let the app keep notes. Turn off private browsing and reload.'; $('new').disabled = true; return; }
   notes = new Map((await all('notes')).map(n => [n.k, n])); conf = await get('kv', 'conf') || null; files = await get('kv', 'files') || []; last = await get('kv', 'last') || 0;
   let qt; $('new').onclick = write; $('more').onclick = () => { shown += 60; list(); }; $('q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { shown = 60; list(); }, 120); }; $('sync').onclick = () => settings();
