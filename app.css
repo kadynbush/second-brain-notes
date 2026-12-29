@@ -156,9 +156,13 @@ a{color:var(--tint);text-decoration:underline;text-underline-offset:3px;cursor:p
 #body img{display:block;max-width:100%;border-radius:14px}#body .wl{color:var(--tint);text-decoration:underline;text-align:left}#body pre,#body .tb{overflow-x:auto}#body code{font:15px ui-monospace,Menlo,Consolas,monospace}
 #body table{border-collapse:collapse}#body td,#body th{border:1px solid var(--line);padding:6px 10px;text-align:left}#body blockquote{padding:8px 16px;background:var(--hover);border-radius:14px}
 #body li:has(>input),#body li:has(>p>input){list-style:none;margin-left:-1.3em}#body input{appearance:auto;width:20px;height:20px;vertical-align:-4px;margin-right:6px;accent-color:#0f4c52}
+/* whose notes */
+#list .top{flex-wrap:wrap}#side{display:flex;padding:3px;border-radius:23px;background:var(--side);margin-left:auto}
+#side button{min-height:40px;padding:0 13px;border-radius:20px;font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap;transition:background .2s,color .2s}#side button[aria-pressed=true]{background:light-dark(#0f4c52,#63ccd3);color:light-dark(#fff,#04191b)}
+#list #sync2{flex-basis:100%;text-align:right}
 /* sync window */
 dialog{border:0;border-radius:24px;padding:22px;width:min(520px,calc(100vw - 32px));background:var(--pop);color:var(--ink)}dialog::backdrop{background:#0008}
 dialog h2{font-size:24px;letter-spacing:-.01em}dialog form{display:grid;gap:10px}dialog form input{border:1px solid var(--line);border-radius:14px;height:48px;padding:0 14px;width:100%}dialog p{margin:8px 0 12px;color:var(--soft)}dialog ol{padding-left:1.3em}dialog li{margin:10px 0}
 dialog .bar{position:static;display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;pointer-events:auto;width:auto!important;translate:none!important}dialog button{min-height:46px;height:auto!important;padding:0 16px;border-radius:23px;background:var(--hover)!important;box-shadow:none!important}dialog .go{background:var(--gold)!important;color:#2b1a00;font-weight:600}
 #c-pics{appearance:auto;width:20px;height:20px;vertical-align:-4px;accent-color:#0f4c52}.err{color:var(--bad)!important;margin:0!important}.err:empty{display:none}#qr svg{display:block;width:min(260px,100%);height:auto;margin:16px 0 0;background:#fff}
-@media(min-width:760px){#folders h1{padding-top:22px}#list h1{padding-top:22px}.top{padding-top:12px}#sync{margin-left:14px}#note .bar{width:440px}}
+@media(min-width:760px){#folders h1{padding-top:22px}#list h1{padding-top:8px}.top{padding-top:12px}#side{flex:1;margin:0}#side button{flex:1}#sync{margin-left:14px}#note .bar{width:440px}}

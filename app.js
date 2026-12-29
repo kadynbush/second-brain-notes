@@ -239,10 +239,10 @@ let seenF = '';
 function folders() {
   const c = {}; let m = 0, k = 0; for (const n of live()) { c[n.dir] = (c[n.dir] || 0) + 1; mine(n.dir) ? m++ : k++; }
   const r = (id, icon, label, x) => `<li><button type="button" data-f="${esc(id)}"${at === id ? ' aria-current="true"' : ''}>${icon}<span>${esc(label)}</span><small>${x || 0}</small></button></li>`, a = dirs();
-  const o = `<ul class="fl">${r('all', I('dots'), 'All notes', m)}${r(LOOSE, dot(LOOSE), 'Unsorted', c[LOOSE])}${c[INBOX] ? r(INBOX, dot(INBOX), 'Inbox', c[INBOX]) : ''}</ul>${a.length ? `<h2 class="g">My folders</h2><ul class="fl">${a.map(d => r(d, dot(d), wide() ? name(d) : full(d), c[d])).join('')}</ul>` : ''}${k ? `<h2 class="g">From Claude</h2><ul class="fl">${r('claude', '<i class="sw8 cm"></i>', 'Claude’s notes', k)}</ul>` : ''}`;
+  const o = `<ul class="fl">${r('all', I('dots'), 'All notes', m)}${r(LOOSE, dot(LOOSE), 'Unsorted', c[LOOSE])}${c[INBOX] ? r(INBOX, dot(INBOX), 'Inbox', c[INBOX]) : ''}</ul>${a.length ? `<h2 class="g">My folders</h2><ul class="fl">${a.map(d => r(d, dot(d), wide() ? name(d) : full(d), c[d])).join('')}</ul>` : ''}${k ? `<h2 class="g">From Claude</h2><ul class="fl">${r('claude', '<i class="sw8 cm"></i>', 'Machine notes', k)}</ul>` : ''}`;
   if (o !== seenF) $('#fbox').innerHTML = seenF = o;
 }
-const label = () => at === 'all' ? 'Notes' : at === 'claude' ? 'Claude’s notes' : full(at);
+const label = () => at === 'all' ? 'Notes' : at === 'claude' ? 'Machine notes' : full(at);
 const inView = n => at === 'all' ? mine(n.dir) : at === 'claude' ? !mine(n.dir) : n.dir === at;
 
 /* ---------- list: short notes are shown whole, so most never need opening ---------- */
@@ -260,13 +260,17 @@ const pinCard = n => { const v = V(n); return `<div class="pin" role="button" ta
 function found(w) { const s = w.join(' '); return live().map(n => { const v = V(n); if (!w.every(x => v.low.includes(x))) return 0; const t = v.title.toLowerCase(); return [n, t === s ? 0 : w.every(x => t.includes(x)) ? 1 : 2]; }).filter(Boolean).sort((x, y) => x[1] - y[1] || V(y[0]).at - V(x[0]).at).map(x => x[0]); }
 let seen = '', rest = [], words = [], lastG = '';
 const rows = (a) => a.map(n => { const g = words.length ? '' : group(V(n).at), o = (g !== lastG ? `<h2 class="g">${g}</h2>` : '') + row(n, words); lastG = g; return o; }).join('');
+/** Yours or the machine's. Yours is where the app starts; going back returns to the folder you were in. */
+let home_ = 'all';
+function flip(machine) { if (machine === (at === 'claude')) return; if (machine) home_ = at; at = machine ? 'claude' : home_; shown = PAGE; folders(); list(); box.scrollTop = 0; }
 function list() {
-  words = q.trim().toLowerCase().split(/\s+/).filter(Boolean); const w = words, a = w.length ? found(w) : byTime(live().filter(inView)), pins = w.length ? [] : a.filter(n => V(n).pin); rest = w.length ? a : a.filter(n => !V(n).pin);
+  $$('#side button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.side === 'machine') === (at === 'claude')));
+  words = q.trim().toLowerCase().split(/\s+/).filter(Boolean); const w = words, a = w.length ? found(w).filter(n => mine(n.dir) === (at !== 'claude')) : byTime(live().filter(inView)), pins = w.length ? [] : a.filter(n => V(n).pin); rest = w.length ? a : a.filter(n => !V(n).pin);
   let o = `<h1>${w.length ? 'Results' : esc(label())}</h1>`; const c = w.length || at !== 'all' && at !== LOOSE ? 0 : loose().length;
   if (c) o += `<button class="loose" type="button"><span>${c} loose note${c > 1 ? 's' : ''}</span><b>Sort</b></button>`;
   if (pins.length) o += `<h2 class="g first"><button class="fold" type="button" aria-expanded="${pinsOpen}" aria-label="Pinned, ${pinsOpen ? 'show as a strip' : 'show as a list'}">Pinned${I('down')}</button></h2>` + (pinsOpen ? pins.map(n => row(n, w)).join('') : `<div class="pins">${pins.map(pinCard).join('')}</div>`);
   lastG = ''; o += rows(rest.slice(0, shown));
-  if (!a.length) o += `<p class="none">${w.length ? 'Nothing matches “' + esc(q.trim()) + '”.' : !notes.size && conf ? 'Copying your notes to this device…' : !notes.size ? 'No notes on this device yet.' : 'This folder is empty. Press the yellow button to write the first note.'}</p>`;
+  if (!a.length) o += `<p class="none">${w.length ? 'Nothing in ' + (at === 'claude' ? 'machine' : 'your') + ' notes matches “' + esc(q.trim()) + '”.' : !notes.size && conf ? 'Copying your notes to this device…' : !notes.size ? 'No notes on this device yet.' : at === 'claude' ? 'No machine notes yet.' : 'This folder is empty. Press the yellow button to write the first note.'}</p>`;
   if (o === seen) return; seen = o; swiped = null; const px = $('.pins', box)?.scrollLeft || 0, y = box.scrollTop; box.innerHTML = o; const p = $('.pins', box); if (p) p.scrollLeft = px; box.scrollTop = y; dress(box);
 }
 /** Adds the next notes as you near the end, without disturbing the ones already there. */
@@ -385,7 +389,7 @@ function closed() { ed = null; cur = null; nbox.replaceChildren(); if (!wide() &
 function visit(n) { if (cur !== n || !nbox.firstChild) open(n); nav(2); }
 function follow(f) { const n = live().find(n => base(n) === f) || live().find(n => base(n).toLowerCase() === f.toLowerCase()); n ? visit(n) : toast('There’s no note called ' + f + ' yet.'); }
 /* nothing here may wait: iPhones only open the keyboard straight from a tap */
-function create() { sortShut(); const n = fresh({ dir: mine(at) && at !== 'all' && at !== 'claude' ? at : LOOSE, name: stamp() + 'Untitled.md' }); open(n, { isNew: true }); nav(2); caretEnd(ed.e); fitFor(); }
+function create() { sortShut(); if (at === 'claude') at = 'all'; const n = fresh({ dir: mine(at) && at !== 'all' && at !== 'claude' ? at : LOOSE, name: stamp() + 'Untitled.md' }); open(n, { isNew: true }); nav(2); caretEnd(ed.e); fitFor(); }
 
 /* photos and links to other notes */
 let spot = null;
@@ -620,6 +624,7 @@ $('#ffind').onclick = () => { show_('all'); $('#q').focus({ preventScroll: true 
 let qt; $('#q').oninput = e => { q = e.target.value; $('#qx').hidden = !q; clearTimeout(qt); qt = setTimeout(() => { shown = PAGE; list(); box.scrollTop = 0; }, 90); };
 $('#q').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('#qx').onclick = () => { clearTimeout(qt); q = $('#q').value = ''; $('#qx').hidden = true; shown = PAGE; list(); };
+$('#side').onclick = e => { const b = e.target.closest('[data-side]'); if (b) flip(b.dataset.side === 'machine'); };
 $('#sync').onclick = $('#sync2').onclick = () => settings();
 document.addEventListener('selectionchange', () => { if (document.documentElement.classList.contains('kb')) keepCaret(); });
 addEventListener('keydown', e => {
