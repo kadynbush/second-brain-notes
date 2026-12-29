@@ -139,7 +139,7 @@ h2.g{font-size:20px;font-weight:700;letter-spacing:-.01em;padding:22px 20px 6px}
 /* what the app needs beyond the mockup */
 #folders h1{padding-top:calc(24px + var(--top) + var(--clear))}.first{padding-top:10px!important}
 .fl span,.grid span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#sync{display:block;margin:10px 14px 0;padding:0 8px;min-height:44px;color:var(--tint);font-size:15px;text-align:left}#sync2{min-height:44px;padding:0 8px;font-size:15px;color:var(--soft)}
+#sync{display:block;margin:10px 14px 0;padding:0 8px;min-height:44px;color:var(--tint);font-size:15px;text-align:left}.hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}#sync2{min-height:44px;margin-left:auto;padding:0 20px;font-size:15px;color:var(--soft);font-variant-numeric:tabular-nums}#sync2.bad{color:var(--tint);font-weight:600}
 .gap{display:inline-block;width:8px}.face small .sw8{margin-left:0}.face em,.stamp em{font-style:normal;color:var(--bad);margin-left:8px}
 .rest .ln[data-k=p],.face>strong{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:5;overflow:hidden}
 [data-in="1"]{margin-left:22px}[data-in="2"]{margin-left:44px}[data-in="3"]{margin-left:66px}[data-in="4"]{margin-left:88px}
@@ -159,7 +159,6 @@ a{color:var(--tint);text-decoration:underline;text-underline-offset:3px;cursor:p
 /* whose notes */
 #list .top{flex-wrap:wrap}#side{display:flex;padding:3px;border-radius:23px;background:var(--side);margin-left:auto}
 #side button{min-height:40px;padding:0 13px;border-radius:20px;font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap;transition:background .2s,color .2s}#side button[aria-pressed=true]{background:light-dark(#0f4c52,#63ccd3);color:light-dark(#fff,#04191b)}
-#list #sync2{flex-basis:100%;text-align:right}
 /* sync window */
 dialog{border:0;border-radius:24px;padding:22px;width:min(520px,calc(100vw - 32px));background:var(--pop);color:var(--ink)}dialog::backdrop{background:#0008}
 dialog h2{font-size:24px;letter-spacing:-.01em}dialog form{display:grid;gap:10px}dialog form input{border:1px solid var(--line);border-radius:14px;height:48px;padding:0 14px;width:100%}dialog p{margin:8px 0 12px;color:var(--soft)}dialog ol{padding-left:1.3em}dialog li{margin:10px 0}

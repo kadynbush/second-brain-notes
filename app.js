@@ -101,7 +101,7 @@ function V(n) {
   v = { text: n.text, name: n.name, m: n.m, lead, tail, raws, L, titled, rows, title: titled ? plain(f.s) || s : s, tk: titled ? f : null, at: when(n), pin: pinned(n), low: (s + '\n' + n.dir + '\n' + n.text).toLowerCase(), rich: !mine(n.dir) || L.some(x => x.k === 'x' || /^\s*\|.*\|\s*$/.test(x.s)) };
   memo.set(n, v); return v;
 }
-const mine = d => d === INBOX || d.startsWith('Human/') || d === 'Human';
+const mine = d => d.startsWith('Human/') || d === 'Human'; // the Inbox is where Claude's chats save, so it is on the machine side
 const byTime = a => a.sort((x, y) => V(y).at - V(x).at);
 const loose = () => byTime(live().filter(n => n.dir === LOOSE));
 
@@ -192,7 +192,7 @@ function menu(r, items) {
   p.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { l.close(); items[b.dataset.i].fn(); } }; $('button', p).focus({ preventScroll: true });
 }
 function pick(label, now, fn) {
-  dropKeys(); const l = layer('sheet', `<h2>${label}</h2><div class="picks">${[LOOSE, ...dirs(true), INBOX].map(d => `<button type="button" data-f="${esc(d)}"${d === now ? ' aria-current="true"' : ''}>${dot(d)}<span>${esc(full(d))}</span></button>`).join('')}</div>`, label);
+  dropKeys(); const l = layer('sheet', `<h2>${label}</h2><div class="picks">${[LOOSE, ...dirs(true), INBOX].map(d => `<button type="button" data-f="${esc(d)}"${d === now ? ' aria-current="true"' : ''}>${dot(d)}<span>${d === INBOX ? 'Inbox (Machine notes)' : esc(full(d))}</span></button>`).join('')}</div>`, label);
   $('.picks', l).onclick = e => { const b = e.target.closest('[data-f]'); if (b) { l.close(); fn(b.dataset.f); } };
 }
 const typing = () => document.activeElement?.matches('input:not([type=checkbox]),textarea,[contenteditable=true]');
@@ -239,7 +239,7 @@ let seenF = '';
 function folders() {
   const c = {}; let m = 0, k = 0; for (const n of live()) { c[n.dir] = (c[n.dir] || 0) + 1; mine(n.dir) ? m++ : k++; }
   const r = (id, icon, label, x) => `<li><button type="button" data-f="${esc(id)}"${at === id ? ' aria-current="true"' : ''}>${icon}<span>${esc(label)}</span><small>${x || 0}</small></button></li>`, a = dirs();
-  const o = `<ul class="fl">${r('all', I('dots'), 'All notes', m)}${r(LOOSE, dot(LOOSE), 'Unsorted', c[LOOSE])}${c[INBOX] ? r(INBOX, dot(INBOX), 'Inbox', c[INBOX]) : ''}</ul>${a.length ? `<h2 class="g">My folders</h2><ul class="fl">${a.map(d => r(d, dot(d), wide() ? name(d) : full(d), c[d])).join('')}</ul>` : ''}${k ? `<h2 class="g">From Claude</h2><ul class="fl">${r('claude', '<i class="sw8 cm"></i>', 'Machine notes', k)}</ul>` : ''}`;
+  const o = `<ul class="fl">${r('all', I('dots'), 'All notes', m)}${r(LOOSE, dot(LOOSE), 'Unsorted', c[LOOSE])}</ul>${a.length ? `<h2 class="g">My folders</h2><ul class="fl">${a.map(d => r(d, dot(d), wide() ? name(d) : full(d), c[d])).join('')}</ul>` : ''}${k ? `<h2 class="g">From Claude</h2><ul class="fl">${r('claude', '<i class="sw8 cm"></i>', 'Machine notes', k)}</ul>` : ''}`;
   if (o !== seenF) $('#fbox').innerHTML = seenF = o;
 }
 const label = () => at === 'all' ? 'Notes' : at === 'claude' ? 'Machine notes' : full(at);
@@ -263,10 +263,11 @@ const rows = (a) => a.map(n => { const g = words.length ? '' : group(V(n).at), o
 /** Yours or the machine's. Yours is where the app starts; going back returns to the folder you were in. */
 let home_ = 'all';
 function flip(machine) { if (machine === (at === 'claude')) return; if (machine) home_ = at; at = machine ? 'claude' : home_; shown = PAGE; folders(); list(); box.scrollTop = 0; }
+let said = { text: '', bad: false };
 function list() {
   $$('#side button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.side === 'machine') === (at === 'claude')));
   words = q.trim().toLowerCase().split(/\s+/).filter(Boolean); const w = words, a = w.length ? found(w).filter(n => mine(n.dir) === (at !== 'claude')) : byTime(live().filter(inView)), pins = w.length ? [] : a.filter(n => V(n).pin); rest = w.length ? a : a.filter(n => !V(n).pin);
-  let o = `<h1>${w.length ? 'Results' : esc(label())}</h1>`; const c = w.length || at !== 'all' && at !== LOOSE ? 0 : loose().length;
+  let o = `<div class="hd"><h1>${w.length ? 'Results' : esc(label())}</h1><button id="sync2" type="button"${said.bad ? ' class="bad"' : ''}>${esc(said.text)}</button></div>`; const c = w.length || at !== 'all' && at !== LOOSE ? 0 : loose().length;
   if (c) o += `<button class="loose" type="button"><span>${c} loose note${c > 1 ? 's' : ''}</span><b>Sort</b></button>`;
   if (pins.length) o += `<h2 class="g first"><button class="fold" type="button" aria-expanded="${pinsOpen}" aria-label="Pinned, ${pinsOpen ? 'show as a strip' : 'show as a list'}">Pinned${I('down')}</button></h2>` + (pinsOpen ? pins.map(n => row(n, w)).join('') : `<div class="pins">${pins.map(pinCard).join('')}</div>`);
   lastG = ''; o += rows(rest.slice(0, shown));
@@ -499,10 +500,10 @@ async function api(op, q = {}) {
 const b64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.onerror = () => no(r.error); r.readAsDataURL(b); });
 let syncing = false, again = false, wait = 800, syncT, last = 0, problem = '';
 const soon = (ms = 800) => { clearTimeout(syncT); syncT = setTimeout(sync, ms); };
-function status(t) {
+function status(t) { // shown beside the list's title and under the folders
   const w = [...notes.values()].filter(n => n.dirty).length;
   const s = t || (!conf ? 'Not connected' : problem === 'key' ? 'Key not accepted' : (!navigator.onLine ? 'Offline' : problem ? 'Not synced' : last ? 'Synced ' + new Date(last).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : 'Not synced yet') + (w ? ', ' + w + ' waiting' : ''));
-  $('#sync').textContent = s; const b = $('#sync2'), bad = !conf || problem || !navigator.onLine || /^Copying/.test(s); b.hidden = !bad; if (bad) b.textContent = s;
+  $('#sync').textContent = s; said = { text: s, bad: !!(!conf || problem || !navigator.onLine) }; const b = $('#sync2'); if (b) { b.textContent = s; b.className = said.bad ? 'bad' : ''; }
 }
 async function sync() {
   if (!conf) return status(); if (syncing) { again = true; return; }
@@ -625,7 +626,7 @@ let qt; $('#q').oninput = e => { q = e.target.value; $('#qx').hidden = !q; clear
 $('#q').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('#qx').onclick = () => { clearTimeout(qt); q = $('#q').value = ''; $('#qx').hidden = true; shown = PAGE; list(); };
 $('#side').onclick = e => { const b = e.target.closest('[data-side]'); if (b) flip(b.dataset.side === 'machine'); };
-$('#sync').onclick = $('#sync2').onclick = () => settings();
+$('#sync').onclick = () => settings(); $('#lbox').addEventListener('click', e => { if (e.target.closest('#sync2')) settings(); });
 document.addEventListener('selectionchange', () => { if (document.documentElement.classList.contains('kb')) keepCaret(); });
 addEventListener('keydown', e => {
   if ($('#set').open || $('.layer')) return;
