@@ -17,19 +17,30 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header>
-  <h1>Second Brain</h1>
-  <input id="q" type="search" placeholder="Search your notes" aria-label="Search your notes" autocomplete="off">
-  <button class="go" id="new" type="button">Write</button>
-  <nav id="chips" aria-label="Folders"></nav>
-  <button id="sync" type="button" aria-live="polite">Opening…</button>
-</header>
-<main>
-  <section id="side" aria-label="Notes"><p class="msg" id="msg"></p><ul id="list"></ul><button id="more" type="button" hidden>Show more</button></section>
-  <section id="pane" tabindex="-1" aria-label="Note"></section>
+<main id="app">
+  <section class="pane" id="folders" aria-label="Folders">
+    <h1>Folders</h1>
+    <div class="scroll"><div id="fbox"></div><button id="sync" type="button" aria-live="polite">Opening…</button></div>
+    <div class="bar"><button class="find" id="ffind" type="button"></button><button class="new" type="button" aria-label="New note"></button></div>
+  </section>
+  <section class="pane" id="list" aria-label="Notes">
+    <div class="top phone"><button class="txt" id="toF" type="button"></button><button id="sync2" type="button" hidden></button></div>
+    <div class="scroll" id="lbox"></div>
+    <div class="bar"><label class="find" id="lfind"></label><button class="new" type="button" aria-label="New note"></button></div>
+  </section>
+  <section class="pane" id="note" aria-label="Note">
+    <div class="top"><button class="rnd phone" id="toL" type="button" aria-label="Back to notes"></button><button class="rnd" id="more" type="button" aria-label="More"></button></div>
+    <div class="scroll" id="nbox"></div>
+    <div class="bar" id="nbar"></div>
+  </section>
+  <section class="pane" id="sort" aria-label="Sort notes" hidden>
+    <div class="top"><button class="txt" id="sBack" type="button"></button><b id="sLeft" aria-live="polite"></b><button class="txt" id="sUndo" type="button" disabled>Undo</button></div>
+    <div class="deck"></div>
+    <div class="foot"><button id="gbest" type="button"></button><div class="grid"></div><div class="act2"><button type="button" id="sSkip"></button><button type="button" id="sBin"></button></div></div>
+  </section>
+  <input type="file" id="photo" accept="image/*" multiple hidden>
 </main>
 <dialog id="set" aria-label="Sync"></dialog>
-<div id="toast" role="status" hidden></div>
 <script src="lib/marked.js"></script>
 <script src="lib/purify.js"></script>
 <script src="lib/qrcode.js"></script>
