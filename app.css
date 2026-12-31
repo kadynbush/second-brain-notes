@@ -6,7 +6,7 @@ html,body{height:100%;margin:0;overscroll-behavior:none}
 body{background:var(--bg);color:var(--ink);overflow:hidden}
 #app{position:fixed;inset:0;overflow:hidden}
 /* the iPhone's clock is white, so it gets its own band */
-#app::before{content:"";position:absolute;inset:0 0 auto;height:var(--top);background:light-dark(#0f4c52,#000);z-index:70}
+#app::before{content:"";position:absolute;inset:0 0 auto;height:var(--top);background:linear-gradient(light-dark(#0f4c52,#000c),light-dark(#0f4c52,#0000));z-index:70}
 button,input,textarea{font:inherit;color:inherit;border:0;background:none;margin:0;padding:0;border-radius:0;appearance:none}
 button{cursor:pointer;touch-action:manipulation}
 input::-webkit-search-cancel-button{display:none}
@@ -160,8 +160,10 @@ a{color:var(--tint);text-decoration:underline;text-underline-offset:3px;cursor:p
 #list .top{flex-wrap:wrap}#side{display:flex;padding:3px;border-radius:23px;background:var(--side);margin-left:auto}
 #side button{min-height:40px;padding:0 13px;border-radius:20px;font-size:15px;font-weight:500;color:var(--soft);white-space:nowrap;transition:background .2s,color .2s}#side button[aria-pressed=true]{background:light-dark(#0f4c52,#63ccd3);color:light-dark(#fff,#04191b)}
 /* the note's tools, in line with the back button */
-#note .top{gap:6px;padding-inline:10px;padding-bottom:6px}#note .rnd{flex:none}#nbar{flex:1;min-width:0;display:flex}#nbar>*{height:46px;border-radius:23px;background:var(--side)}#nbar .fmt{padding:0 4px}#nbar .fmt button{min-width:0;border-radius:18px}#nbar .fmt button:active{background:var(--hover)}
-#note::after{display:none}#note>.scroll{padding-bottom:calc(var(--foot) + 16px)}
+#note .top{position:absolute;inset:0 0 auto;z-index:6;pointer-events:none;gap:4px;padding-inline:8px;padding-bottom:6px}#note .top>*{pointer-events:auto}#note .rnd{flex:none}#nbar{flex:1;min-width:0;display:flex}#nbar>*{height:46px;border-radius:23px}#nbar>*,#note .rnd{background:light-dark(#edf3f2c4,#1b2628b0);backdrop-filter:blur(7px) saturate(1.5);-webkit-backdrop-filter:blur(7px) saturate(1.5);box-shadow:inset 0 0 0 1px var(--line)}#nbar .fmt{padding:0 3px}#nbar .fmt button{min-width:0;border-radius:18px}#nbar .fmt button:active{background:var(--hover)}
+#note::after{display:none}#note{grid-template-rows:minmax(0,1fr)}#note>.scroll{padding-top:calc(64px + var(--top) + var(--clear));padding-bottom:calc(var(--foot) + 16px)}
+/* while typing on a phone the note runs on behind the iPhone's own bar and keyboard */
+#app.under-keys{overflow-x:clip;overflow-y:visible}.under-keys #note{bottom:calc(-1*var(--keys))}.under-keys #note>.scroll{padding-bottom:calc(var(--keys) + 24px)}
 /* sync window */
 dialog{border:0;border-radius:24px;padding:22px;width:min(520px,calc(100vw - 32px));background:var(--pop);color:var(--ink)}dialog::backdrop{background:#0008}
 dialog h2{font-size:24px;letter-spacing:-.01em}dialog form{display:grid;gap:10px}dialog form input{border:1px solid var(--line);border-radius:14px;height:48px;padding:0 14px;width:100%}dialog p{margin:8px 0 12px;color:var(--soft)}dialog ol{padding-left:1.3em}dialog li{margin:10px 0}
