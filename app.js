@@ -98,12 +98,12 @@ function V(n) {
   const s = show(n), t2 = s.replace(/ \d+$/, ''), f = L[0], c = f && f.k !== 'x' ? [clean(f.s), clean(plain(f.s))] : [];
   const titled = !!f && (c.some(x => x && (x === s || x === t2 || t2.length > 12 && x.startsWith(t2))) || clean(plain(b).slice(0, 50)) === t2);
   const rows = L.map((x, i) => ({ ...x, i })).slice(titled ? 1 : 0).filter(x => x.s.trim() || x.k === 'c');
-  v = { text: n.text, name: n.name, m: n.m, lead, tail, raws, L, titled, rows, title: titled ? plain(f.s) || s : s, tk: titled ? f : null, at: when(n), pin: pinned(n), low: (s + '\n' + n.dir + '\n' + n.text).toLowerCase(), rich: !mine(n.dir) || L.some(x => x.k === 'x' || /^\s*\|.*\|\s*$/.test(x.s)) };
+  v = { text: n.text, name: n.name, m: n.m, lead, tail, raws, L, titled, rows, title: titled ? plain(f.s) || s : s, tk: titled ? f : null, at: when(n), pin: pinned(n), todo: /^source:\s*Apple Notes/m.test(fm) && !/^reviewed:/m.test(fm), seen: fm.match(/^reviewed:\s*(\d{4}-\d\d-\d\d)/m)?.[1], low: (s + '\n' + n.dir + '\n' + n.text).toLowerCase(), rich: !mine(n.dir) || L.some(x => x.k === 'x' || /^\s*\|.*\|\s*$/.test(x.s)) };
   memo.set(n, v); return v;
 }
 const mine = d => d.startsWith('Human/') || d === 'Human'; // the Inbox is where Claude's chats save, so it is on the machine side
 const byTime = a => a.sort((x, y) => V(y).at - V(x).at);
-const loose = () => byTime(live().filter(n => n.dir === LOOSE));
+const loose = () => byTime(live().filter(n => n.dir === LOOSE && !V(n).todo)); // old notes still in the clean-up game wait there instead
 
 /* ---------- folders: whatever is in the vault, each with a colour that stays put ---------- */
 let tint = {};
@@ -269,6 +269,7 @@ function list() {
   $$('#side button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.side === 'machine') === (at === 'claude')));
   words = q.trim().toLowerCase().split(/\s+/).filter(Boolean); const w = words, a = w.length ? found(w).filter(n => mine(n.dir) === (at !== 'claude')) : byTime(live().filter(inView)), pins = w.length ? [] : a.filter(n => V(n).pin); rest = w.length ? a : a.filter(n => !V(n).pin);
   let o = `<div class="hd"><h1>${w.length ? 'Results' : esc(label())}</h1><button id="sync2" type="button"${said.bad ? ' class="bad"' : ''}>${esc(said.text)}</button></div>`; const c = w.length || at !== 'all' && at !== LOOSE ? 0 : loose().length;
+  if (!w.length) o += tidyCard();
   if (c) o += `<button class="loose" type="button"><span>${c} loose note${c > 1 ? 's' : ''}</span><b>Sort</b></button>`;
   if (pins.length) o += `<h2 class="g first"><button class="fold" type="button" aria-expanded="${pinsOpen}" aria-label="Pinned, ${pinsOpen ? 'show as a strip' : 'show as a list'}">Pinned${I('down')}</button></h2>` + (pinsOpen ? pins.map(n => row(n, w)).join('') : `<div class="pins">${pins.map(pinCard).join('')}</div>`);
   lastG = ''; o += rows(rest.slice(0, shown));
@@ -280,7 +281,7 @@ function grow() { if (shown >= rest.length) return; const t = h('<div></div>'), 
 function dress(r) { $$('.row', r).forEach(swipe); $$('[data-media]', r).forEach(g => thumb(g, g.dataset.media)); }
 const thumbs = new Map();
 async function thumb(g, f) { let u = thumbs.get(f); if (u === undefined) { const r = await get('media', f).catch(() => null); if (!r || !isPic(r.blob.type)) return; thumbs.set(f, u = URL.createObjectURL(r.blob)); } g.replaceChildren(el('img', { src: u, alt: 'Photo' })); }
-function refresh() { if (!syncing) status(); if (!S.hidden) return folders(); if (swiped) return; folders(); list(); if (wide() && !cur) { const n = byTime(live().filter(inView)); if (n.length) open(n.find(x => V(x).pin) || n[0]); } else stampLine(); }
+function refresh() { if (!syncing) status(); if (!S.hidden || !G.hidden) return folders(); if (swiped) return; folders(); list(); if (wide() && !cur) { const n = byTime(live().filter(inView)); if (n.length) open(n.find(x => V(x).pin) || n[0]); } else stampLine(); }
 function swipe(r) {
   const f = $('.face', r), s = spring(0, x => { f.style.transform = x ? `translate3d(${x}px,0,0)` : ''; r.classList.toggle('sw', x < -1); }, .32); s.eps = .3; let from = 0;
   r.shut = () => { s.to(0); if (swiped === r) swiped = null; };
@@ -391,7 +392,7 @@ function closed() { ed = null; cur = null; nbox.replaceChildren(); if (!wide() &
 function visit(n) { if (cur !== n || !nbox.firstChild) open(n); nav(2); }
 function follow(f) { const n = live().find(n => base(n) === f) || live().find(n => base(n).toLowerCase() === f.toLowerCase()); n ? visit(n) : toast('There’s no note called ' + f + ' yet.'); }
 /* nothing here may wait: iPhones only open the keyboard straight from a tap */
-function create() { sortShut(); if (at === 'claude') at = 'all'; const n = fresh({ dir: mine(at) && at !== 'all' && at !== 'claude' ? at : LOOSE, name: stamp() + 'Untitled.md' }); open(n, { isNew: true }); nav(2); caretEnd(ed.e); fitFor(); }
+function create() { sortShut(); tidyShut(); if (at === 'claude') at = 'all'; const n = fresh({ dir: mine(at) && at !== 'all' && at !== 'claude' ? at : LOOSE, name: stamp() + 'Untitled.md' }); open(n, { isNew: true }); nav(2); caretEnd(ed.e); fitFor(); }
 
 /* photos and links to other notes */
 let spot = null;
@@ -436,6 +437,87 @@ function drop() { if (!top_) return; const n = top_.n, q = [...queue]; leave('tr
 $('.grid', S).onclick = e => { const b = e.target.closest('[data-f]'); if (b) file(b.dataset.f); }; $('#gbest').onclick = () => top_?.g && file(top_.g);
 $('#sSkip').onclick = skip; $('#sBin').onclick = drop; $('#sBack').onclick = () => sortShut(); $('#sUndo').onclick = () => { past.pop()?.(); draw(true); };
 
+
+/* ---------- TEMPORARY: the clean-up game for the notes that came from Apple Notes. Ten at a time: trash, keep, move or explain.
+   A note that has been looked at gets "reviewed: DATE" at its top, so every device agrees on what is left. The card on the
+   list goes away by itself when nothing is left; the README says what to delete then. ---------- */
+const G = $('#tidy'), gdeck = $('.deck', G), START = 686, ROUND = 10, STEPS = [0, 10, 25, 50, 90, 140, 200, 270, 350, 440, 540, 640, 686];
+let tlog = { bin: {}, later: [] }, scope = '', did = [], gpast = [], gtop = null, gnext = null;
+const today = (back = 0) => { const d = new Date(); d.setDate(d.getDate() - back); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
+const made = n => front(n.text).match(/^created:\s*(\d{4}-\d\d-\d\d)/m)?.[1] || '';
+const hash = s => { let x = 7; for (const c of s) x = Math.imul(x, 31) + c.charCodeAt(0) | 0; return x >>> 0; };
+/** What is left, shuffled the same way every time: "not sure" ones wait until the end, after the pinned ones. */
+function pending(d) { const l = new Map(tlog.later.map((k, i) => [k, i + 2])), r = n => l.get(n.k) ?? (V(n).pin ? 1 : 0); return live().filter(n => V(n).todo && (!d || n.dir === d)).map(n => [n, r(n), hash(n.k)]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]); }
+function score() {
+  const left = live().filter(n => V(n).todo).length, done = clamp(START - left, 0, START), lvl = STEPS.filter(s => s <= done).length, days = new Set(Object.keys(tlog.bin).filter(d => tlog.bin[d] > 0)); let now_ = tlog.bin[today()] || 0;
+  for (const n of live()) { const r = V(n).seen; if (r) { days.add(r); if (r === today()) now_++; } }
+  let run = 0; for (let i = days.has(today()) ? 0 : 1; days.has(today(i)); i++) run++;
+  return { left, done, lvl, today: now_, run, next: STEPS[lvl] ? STEPS[lvl] - done : 0 };
+}
+const count = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+/** The card at the top of the list. In a folder, it plays only that folder. */
+function tidyCard() {
+  const d = at === 'all' ? '' : at; if (!last || d && !mine(d)) return ''; const a = pending(d); if (!a.length) return ''; const s = score();
+  const small = d ? `${a.length} left in this folder` : [`Level ${s.lvl}`, `${s.left} left`, s.run > 1 ? `${s.run} days in a row` : s.today ? `${s.today} today` : ''].filter(Boolean).join(' · ');
+  return `<button class="tidy" type="button"><span><b>Keep or trash “${esc(V(a[0]).title)}”?</b><small>${small}</small></span><i>Play</i>${d ? '' : `<progress max="${START}" value="${s.done}" aria-label="Old notes checked"></progress>`}</button>`;
+}
+const gslide = spring(1, p => { G.style.transform = `translate3d(${p * 100}%,0,0)`; G.style.opacity = wide() ? 1 - p : 1; }, .38);
+function tidyOpen() { if (swiped) swiped.shut(); sortShut(); scope = at === 'all' ? '' : at; if (cur) closeNote(); brain = null; did = []; gpast = []; gnext = null; G.hidden = false; gslide.jump(1); gslide.to(0); panes.forEach(p => p.inert = !wide() || p !== panes[0]); deal(); $('#tBack').focus({ preventScroll: true }); }
+function tidyShut(v) { if (G.hidden || G.inert) return; G.inert = true; gtop = null; panes.forEach((p, i) => p.inert = !wide() && i !== depth); gslide.to(1, v, () => { G.hidden = true; G.inert = false; refresh(); }); folders(); list(); soon(); }
+drag(G, { can: e => !wide() && (!e.target.closest('.card') || e.clientX < 28), start: a => a > 0, move: d => gslide.jump(clamp(d / innerWidth)), end: (d, v) => d + v * .18 > innerWidth * .45 ? tidyShut(v / innerWidth) : gslide.to(0, v / innerWidth) });
+/** Other notes from the same few days: often the only clue to what an old one was about. */
+function nearby(n) { const t = Date.parse(made(n)); if (!t) return ''; const a = live().filter(x => x !== n && mine(x.dir)).map(x => [x, Math.abs(Date.parse(made(x)) - t) / 864e5]).filter(x => x[1] <= 3).sort((x, y) => x[1] - y[1]).slice(0, 3).map(x => esc(V(x[0]).title)); return a.length ? `<small class="near">Same week: ${a.join(' · ')}</small>` : ''; }
+function tcard(n, under) {
+  const v = V(n), c = h(`<div class="card${under ? ' under' : ''}"><div class="txtbox"><div class="ln"${v.tk && v.tk.k !== 'h' ? dash(v.tk) : ''}>${v.titled && v.tk.k !== 'x' ? inline(v.tk.s) : esc(v.title)}</div>${v.rows.map(x => `<div class="ln"${dash(x)}>${x.k === 'x' ? esc(x.s) : inline(x.s) || '&nbsp;'}</div>`).join('') || (under ? '' : '<div class="ln empty">Nothing else in this note.</div>')}</div><div class="about">${under ? '' : nearby(n)}<small>${dot(n.dir)}${esc(name(n.dir))}<i class="gap"></i>${made(n) ? 'Written ' + day(new Date(made(n) + 'T12:00')) : ago_(v.at)}</small></div></div>`);
+  if (!under) $$('[data-media]', c).forEach(g => media(g, g.dataset.media));
+  c.addEventListener('click', e => { const u = e.target.closest('[data-url]'); if (u) window.open(u.dataset.url, '_blank', 'noopener,noreferrer'); }); return c;
+}
+function deal(back) {
+  const a = pending(scope); if (gnext && a.includes(gnext)) a.unshift(...a.splice(a.indexOf(gnext), 1)); gnext = null; const n = a[0], over = !n || did.length >= ROUND; $$('.card:not(.fly),.done', gdeck).forEach(x => x.remove()); gtop = null;
+  $('#tLeft').textContent = scope ? `${a.length} left in ${name(scope)}` : a.length + ' left'; $('#tUndo').disabled = !gpast.length; $('.foot', G).inert = over; $('.foot', G).style.visibility = over ? 'hidden' : '';
+  $('.pips', G).replaceChildren(...Array.from({ length: ROUND }, (_, i) => el('i', { className: did[i] || '' })));
+  if (over) return finish(a.length);
+  const g = guess(n), best = $('#tBest'); best.hidden = !g || g === n.dir; if (!best.hidden) { best.className = shade(g); best.textContent = 'Move to ' + name(g); best.dataset.f = g; }
+  if (a[1]) gdeck.prepend(tcard(a[1], true));
+  const c = tcard(n); c.append(h('<span class="say yes">Keep</span>'), h('<span class="say no">Trash</span>')); const under = $('.under', gdeck); under ? under.after(c) : gdeck.prepend(c); gtop = { n, c };
+  const s = spring(0, x => { c.style.transform = x ? `translate3d(${x}px,0,0) rotate(${x * .035}deg)` : ''; $('.yes', c).style.opacity = clamp(x / 80); $('.no', c).style.opacity = clamp(-x / 80); if (under) { const f = clamp(Math.abs(x) / 200); under.style.transform = `translateY(${10 - 10 * f}px) scale(${.95 + .05 * f})`; } }, .34); s.eps = .3;
+  drag(c, { can: e => wide() || e.clientX >= 28, move: d => s.jump(d), end: (d, v) => { const to = d + v * .18; to > 120 ? settle('keep') : to < -120 ? settle('bin') : s.to(0, v); } });
+  if (!calm.matches) c.animate(back ? [{ transform: 'translateY(-40px) scale(.9)', opacity: 0 }, {}] : [{ transform: 'translateY(10px) scale(.95)' }, {}], { duration: 240, easing: 'cubic-bezier(.2,.9,.3,1)' });
+}
+const saveLog = () => put('kv', tlog, 'tidy').catch(lost);
+function away(to, op) { const c = gtop.c; c.classList.add('fly'); c.inert = true; if (calm.matches) return c.remove(); c.animate([{ transform: c.style.transform || 'none', opacity: 1 }, { transform: to, opacity: op }], { duration: 300, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'forwards' }).onfinish = () => c.remove(); }
+const OUT = { bin: ['translate3d(-130%,0,0) rotate(-10deg)', 0], keep: ['translate3d(130%,0,0) rotate(10deg)', 0], move: ['translate3d(0,70%,0) scale(.2)', .2], add: ['translate3d(0,-110%,0)', 0] };
+/** One decision. kind: bin, keep, move ({dir}) or add ({text}). */
+function settle(kind, p = {}) {
+  if (!gtop) return; const n = gtop.n; if (!notes.has(n.k) || n.gone) return deal(); const lvl = score().lvl, was = { text: n.text, dir: n.dir }, d = today(); away(...OUT[kind]);
+  if (kind === 'bin') { tlog.bin[d] = (tlog.bin[d] || 0) + 1; saveLog(); trash(n); gpast.push(() => { tlog.bin[d]--; saveLog(); restore(n); did.pop(); gnext = n; }); }
+  else {
+    const text = prop(p.text ?? n.text, 'reviewed', d); change(n, { text, dir: p.dir ?? n.dir }).then(() => soon(2500), lost);
+    gpast.push(() => { change(n, { text: n.text === text ? was.text : prop(n.text, 'reviewed', null), dir: was.dir }).then(() => soon(2500), lost); did.pop(); gnext = n; });
+  }
+  did.push(kind); const up = score().lvl > lvl; deal(); if (up) { party(); if (gtop) toast('Level ' + score().lvl + '!'); }
+}
+function later() { if (!gtop) return; const n = gtop.n, was = [...tlog.later]; if (pending(scope).length < 2) return tidyShut(); away('translate3d(0,-60px,0) scale(.85)', 0); tlog.later = [...was.filter(k => k !== n.k && notes.has(k)), n.k]; saveLog(); gpast.push(() => { tlog.later = was; saveLog(); gnext = n; }); deal(); }
+function explain() {
+  if (!gtop) return; const n = gtop.n, l = layer('sheet', `<h2>What is this note about?</h2><textarea rows="4" aria-label="Details to add" placeholder="Add what’s missing. It goes at the end of the note."></textarea><div class="two"><button type="button" class="full">Open the note</button><button type="button" class="go">Add and keep</button></div>`, 'Add details'), t = $('textarea', l);
+  $('.full', l).onclick = () => { l.close(); tidyShut(); visit(n); };
+  $('.go', l).onclick = () => { const s = t.value.trim(); if (!s) return t.focus(); l.close(); if (gtop?.n === n) settle('add', { text: touchDate(n.text.replace(/\s*$/, '') + '\n\n' + s + '\n') }); };
+  t.focus({ preventScroll: true }); fitFor();
+}
+function finish(left) {
+  const s = score(), c = k => did.filter(x => x === k).length, tally = [[c('bin'), 'trashed'], [c('keep'), 'kept'], [c('move'), 'moved'], [c('add'), 'explained']].filter(x => x[0]).map(x => x.join(' ')).join(', ');
+  const d = h(`<div class="done"><h2>${!s.left ? 'Every old note is checked' : !left ? esc(name(scope)) + ' is clear' : 'Round done'}</h2>${tally ? `<p>${tally}</p>` : ''}<div class="lvl"><b>Level ${s.lvl}</b><progress max="${START}" value="${s.done}"></progress><span>${s.done} of ${START} checked</span></div><p>${[s.next ? count(s.next, 'more note') + ' to level ' + (s.lvl + 1) : '', count(s.today, 'note') + ' today', s.run > 1 ? s.run + ' days in a row' : ''].filter(Boolean).join('. ')}.</p></div>`);
+  if (s.left) d.append(btn(left ? 'Another ' + Math.min(ROUND, left) : 'Keep going', () => { if (!left) scope = ''; did = []; gpast = []; deal(); })); d.append(btn(s.left ? 'Done for now' : 'Back to notes', () => tidyShut(), s.left ? 'quiet' : '')); gdeck.prepend(d); if (did.length) party();
+}
+function party() {
+  if (calm.matches) return; const r = gdeck.getBoundingClientRect();
+  for (let i = 0; i < 26; i++) { const b = el('i', { className: 'bit c' + i % 16 }), a = Math.random() * 6.3, f = 90 + Math.random() * 170; b.style.left = r.left - G.getBoundingClientRect().left + r.width / 2 + 'px'; b.style.top = r.top + r.height / 3 + 'px'; G.append(b); b.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * f}px,${Math.sin(a) * f - 60}px) rotate(${f * 2}deg)`, opacity: 1, offset: .5, easing: 'ease-in' }, { transform: `translate(${Math.cos(a) * f * 1.2}px,${Math.sin(a) * f + 200}px) rotate(${f * 5}deg)`, opacity: 0 }], { duration: 1100 + Math.random() * 500, easing: 'cubic-bezier(.1,.8,.3,1)' }).onfinish = () => b.remove(); }
+}
+$('#tBack').innerHTML = I('back') + 'Notes'; $('#tBin').innerHTML = I('trash') + 'Trash'; $('#tKeep').innerHTML = I('check') + 'Keep'; $('#tMove').innerHTML = I('folder') + 'Move'; $('#tAdd').innerHTML = I('pen') + 'Add details';
+$('#tBack').onclick = () => tidyShut(); $('#tUndo').onclick = () => { gpast.pop()?.(); deal(true); }; $('#tBin').onclick = () => settle('bin'); $('#tKeep').onclick = () => settle('keep'); $('#tLater').onclick = later; $('#tAdd').onclick = explain;
+$('#tBest').onclick = e => settle('move', { dir: e.currentTarget.dataset.f }); $('#tMove').onclick = () => { if (!gtop) return; const n = gtop.n; pick('Move to', n.dir, d => { if (gtop?.n === n) settle(d === n.dir ? 'keep' : 'move', { dir: d }); }); };
+box.addEventListener('click', e => { if (e.target.closest('.tidy')) tidyOpen(); });
+/* ---------- end of the clean-up game ---------- */
 
 /* ---------- notes with tables or code, and Claude's notes, are shown laid out ---------- */
 const TICK = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\](?=\s|$))/gm;
@@ -620,7 +702,7 @@ $('#nbar').addEventListener('mousedown', e => { if (e.target.closest('[data-x]')
 $('#nbar').addEventListener('click', e => { if (e.target.closest('.edit')) { const n = cur; if (n) { open(n, { edit: true }); caretEnd(ed.e); } return; } const x = e.target.closest('[data-x]')?.dataset.x; if (!x || !ed) return; if (x === 'photo' || x === 'link') { spot = line(ed.e); x === 'photo' ? $('#photo').click() : linkNote(); } else fmt(x); });
 $('#toF').onclick = () => nav(0); $('#toL').onclick = () => nav(1);
 $('#more').onclick = e => cur && menu(e.currentTarget.getBoundingClientRect(), actions(cur));
-const show_ = id => { sortShut(); at = id; q = $('#q').value = ''; $('#qx').hidden = true; shown = PAGE; folders(); list(); box.scrollTop = 0; nav(wide() ? depth : 1); };
+const show_ = id => { sortShut(); tidyShut(); at = id; q = $('#q').value = ''; $('#qx').hidden = true; shown = PAGE; folders(); list(); box.scrollTop = 0; nav(wide() ? depth : 1); };
 $('#fbox').onclick = e => { const b = e.target.closest('[data-f]'); if (b) show_(b.dataset.f); };
 $('#ffind').onclick = () => { show_('all'); $('#q').focus({ preventScroll: true }); };
 let qt; $('#q').oninput = e => { q = e.target.value; $('#qx').hidden = !q; clearTimeout(qt); qt = setTimeout(() => { shown = PAGE; list(); box.scrollTop = 0; }, 90); };
@@ -632,6 +714,7 @@ document.addEventListener('selectionchange', () => { if (document.documentElemen
 addEventListener('keydown', e => {
   if ($('#set').open || $('.layer')) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); ed?.flush().then(() => soon(0), lost); return; }
+  if (!G.hidden) { if (e.key === 'Escape') tidyShut(); if (e.key === 'ArrowRight') settle('keep'); if (e.key === 'ArrowLeft') settle('bin'); if (e.key === 'ArrowDown') later(); if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && gpast.length) { e.preventDefault(); $('#tUndo').click(); } return; }
   if (!S.hidden) { if (e.key === 'Escape') sortShut(); if (e.key === 'ArrowRight' && top_?.g) file(top_.g); if (e.key === 'ArrowLeft') skip(); if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey) && past.length) { e.preventDefault(); $('#sUndo').click(); } return; }
   if (e.key === 'Escape') { if (q) $('#qx').click(); else if (typing()) document.activeElement.blur(); else if (!wide() && depth) nav(depth - 1); return; }
   if (typing() || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -643,7 +726,7 @@ addEventListener('keydown', e => {
   const code = location.hash.length > 20 ? location.hash.slice(1) : ''; if (code) history.replaceState(null, '', location.pathname);
   nav(1); pos.jump(1); fit();
   try { db = await openDb(); } catch { box.innerHTML = '<p class="none">This browser won’t let the app keep notes. Turn off private browsing and reload.</p>'; $$('.new').forEach(b => b.disabled = true); return; }
-  notes = new Map((await all('notes')).map(n => [n.k, n])); conf = await get('kv', 'conf') || null; files = await get('kv', 'files') || []; last = await get('kv', 'last') || 0; tint = await get('kv', 'tint') || {}; nameFolders(notes.size > 0);
+  notes = new Map((await all('notes')).map(n => [n.k, n])); conf = await get('kv', 'conf') || null; files = await get('kv', 'files') || []; last = await get('kv', 'last') || 0; tint = await get('kv', 'tint') || {}; tlog = await get('kv', 'tidy') || tlog; nameFolders(notes.size > 0);
   addEventListener('online', () => sync()); addEventListener('offline', () => status());
   document.addEventListener('visibilitychange', () => { if (document.hidden) ed?.flush().catch(() => { }); else soon(300); });
   addEventListener('pagehide', () => ed?.flush().catch(() => { }));

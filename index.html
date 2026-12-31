@@ -37,6 +37,12 @@
     <div class="deck"></div>
     <div class="foot"><button id="gbest" type="button"></button><div class="grid"></div><div class="act2"><button type="button" id="sSkip"></button><button type="button" id="sBin"></button></div></div>
   </section>
+  <section class="pane" id="tidy" aria-label="Clean up old notes" hidden>
+    <div class="top"><button class="txt" id="tBack" type="button"></button><b id="tLeft" aria-live="polite"></b><button class="txt" id="tUndo" type="button" disabled>Undo</button></div>
+    <div class="pips" aria-hidden="true"></div>
+    <div class="deck"></div>
+    <div class="foot"><button id="tBest" type="button"></button><div class="two"><button type="button" id="tMove"></button><button type="button" id="tAdd"></button></div><div class="three"><button type="button" id="tBin"></button><button type="button" id="tLater">Not sure</button><button type="button" id="tKeep"></button></div></div>
+  </section>
   <input type="file" id="photo" accept="image/*" multiple hidden>
 </main>
 <dialog id="set" aria-label="Sync"></dialog>
