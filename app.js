@@ -136,7 +136,7 @@ function guess(n) {
   return r.length && (r.length < 2 || r[0][1] - r[1][1] >= 1.5) ? r[0][0] : null;
 }
 
-const P = { back: 'M15 5l-7 7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.2 16.2L21 21', pen: 'M4 20l1-4.5L16.5 4a2 2 0 013 0l.5.5a2 2 0 010 3L8.5 19 4 20z', check: 'M5 12.5l4.5 4.5L19 7', tasks: 'M4 6.5l1.5 1.5L8 5M4 16.5l1.5 1.5L8 15M12 7h8M12 17h8', bold: 'M7 5h6a3.5 3.5 0 010 7H7zM7 12h7a3.5 3.5 0 010 7H7z', head: 'M6 5v14M18 5v14M6 12h12', dots: 'M5 7h.01M5 12h.01M5 17h.01M10 7h10M10 12h10M10 17h10', pin: 'M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7', folder: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z', trash: 'M5 7h14M10 4h4M7 7l1 13h8l1-13', x: 'M6 6l12 12M18 6L6 18', photo: 'M4 6h16v13H4zM4 16l4.5-4.5 4 4 3-3L20 17M9 9.5h.01', link: 'M10 14l4-4M8 11l-2 2a3.5 3.5 0 005 5l2-2M16 13l2-2a3.5 3.5 0 00-5-5l-2 2', skip: 'M5 6l7 6-7 6M13 6l7 6-7 6', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10', up: 'M12 19V5M6 11l6-6 6 6', down: 'M7 10l5 5 5-5' };
+const P = { back: 'M15 5l-7 7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01', search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM16.2 16.2L21 21', pen: 'M4 20l1-4.5L16.5 4a2 2 0 013 0l.5.5a2 2 0 010 3L8.5 19 4 20z', check: 'M5 12.5l4.5 4.5L19 7', tasks: 'M4 6.5l1.5 1.5L8 5M4 16.5l1.5 1.5L8 15M12 7h8M12 17h8', bold: 'M7 5h6a3.5 3.5 0 010 7H7zM7 12h7a3.5 3.5 0 010 7H7z', under: 'M7 4v7a5 5 0 0010 0V4M6 20h12', head: 'M6 5v14M18 5v14M6 12h12', dots: 'M5 7h.01M5 12h.01M5 17h.01M10 7h10M10 12h10M10 17h10', pin: 'M9 4h6l-1 6 3 3H7l3-3-1-6zM12 13v7', folder: 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z', trash: 'M5 7h14M10 4h4M7 7l1 13h8l1-13', x: 'M6 6l12 12M18 6L6 18', photo: 'M4 6h16v13H4zM4 16l4.5-4.5 4 4 3-3L20 17M9 9.5h.01', link: 'M10 14l4-4M8 11l-2 2a3.5 3.5 0 005 5l2-2M16 13l2-2a3.5 3.5 0 00-5-5l-2 2', skip: 'M5 6l7 6-7 6M13 6l7 6-7 6', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 010 10', up: 'M12 19V5M6 11l6-6 6 6', down: 'M7 10l5 5 5-5' };
 const I = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 
 const day0 = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -212,11 +212,11 @@ let fitEnd = 0, fitting = 0;
 /** iPhones report the keyboard late, so keep measuring while it slides. */
 function fitFor(ms = 900) { fitEnd = performance.now() + ms; if (fitting) return; const f = () => { fit(); fitting = performance.now() < fitEnd ? requestAnimationFrame(f) : 0; }; fitting = requestAnimationFrame(f); }
 if (window.visualViewport) { visualViewport.addEventListener('resize', () => fitFor(300)); visualViewport.addEventListener('scroll', fit); addEventListener('focusin', () => fitFor()); addEventListener('focusout', () => fitFor()); addEventListener('orientationchange', () => { tall = 0; fitFor(); }); }
-/** Keeps the line being typed clear of the floating bar. */
+/** Keeps the line being typed in sight, above the keyboard. */
 function keepCaret() {
   const e = ed?.e; if (!e || document.activeElement !== e) return; const s = getSelection(); if (!s.rangeCount || !e.contains(s.anchorNode)) return;
   let r = s.getRangeAt(0).getBoundingClientRect(); if (!r.height) r = (line(e) || e).getBoundingClientRect();
-  const b = nbox.getBoundingClientRect(), low = b.bottom - 84, top = b.top + 6; if (r.bottom > low) nbox.scrollTop += r.bottom - low; else if (r.top < top) nbox.scrollTop -= top - r.top;
+  const b = nbox.getBoundingClientRect(), low = b.bottom - 14, top = b.top + 6; if (r.bottom > low) nbox.scrollTop += r.bottom - low; else if (r.top < top) nbox.scrollTop -= top - r.top;
 }
 
 /* ---------- where you are: 0 folders, 1 list, 2 note. Fingers and springs both move one number. ---------- */
@@ -363,7 +363,7 @@ function editor(n, isNew) {
   blank(); $$('[data-media]', e).forEach(g => media(g, g.dataset.media)); return E;
 }
 const plainLine = c => { c.dataset.k = 'p'; delete c.dataset.pre; delete c.dataset.d; delete c.dataset.in; };
-function fmt(k) { const E = ed; if (!E) return; if (document.activeElement !== E.e) caretEnd(E.e); if (k === 'bold') document.execCommand('bold'); else { const c = line(E.e), on = c?.dataset.k === k; if (!c) return; if (on) plainLine(c); else { c.dataset.k = k; delete c.dataset.pre; delete c.dataset.d; } } E.touch(); }
+function fmt(k) { const E = ed; if (!E) return; if (document.activeElement !== E.e) caretEnd(E.e); if (k === 'bold' || k === 'underline') document.execCommand(k); else { const c = line(E.e), on = c?.dataset.k === k; if (!c) return; if (on) plainLine(c); else { c.dataset.k = k; delete c.dataset.pre; delete c.dataset.d; } } E.touch(); }
 function stampLine() { const s = $('.stamp', nbox); if (!s || !cur) return; const o = `${ago_(when(cur))}<button type="button">${dot(cur.dir)}${esc(name(cur.dir))}</button>${cur.err ? `<em>${esc(cur.err)}</em>` : ''}`; if (s.dataset.o !== o) { s.innerHTML = o; s.dataset.o = o; } }
 function tools(rich) { $('#nbar .fmt').hidden = rich; $('#nbar .edit').hidden = !rich; }
 /** Shows a note. keep: same place, because only its text was refreshed. */
@@ -612,7 +612,7 @@ function scanned(code) {
 /* ---------- buttons and keys ---------- */
 $('#ffind').innerHTML = I('search') + '<span>Search</span>'; $('#lfind').innerHTML = I('search') + '<input id="q" type="search" enterkeyhint="search" placeholder="Search" aria-label="Search notes" autocomplete="off"><button id="qx" type="button" aria-label="Clear search" hidden>' + I('x') + '</button>';
 $('#toF').innerHTML = I('back') + 'Folders'; $('#toL').innerHTML = I('back'); $('#more').innerHTML = I('more'); $('#sBack').innerHTML = I('back') + 'Notes'; $('#sSkip').innerHTML = I('skip') + 'Skip'; $('#sBin').innerHTML = I('trash') + 'Delete';
-$('#nbar').innerHTML = `<div class="fmt" role="toolbar" aria-label="Formatting">${[['c', 'tasks', 'Checklist'], ['b', 'dots', 'Bullets'], ['h', 'head', 'Heading'], ['bold', 'bold', 'Bold'], ['photo', 'photo', 'Add a photo'], ['link', 'link', 'Link a note']].map(([k, i, t]) => `<button type="button" data-x="${k}" aria-label="${t}" title="${t}">${I(i)}</button>`).join('')}</div><button class="edit" type="button" hidden>${I('pen')}Edit</button><button class="new" type="button" aria-label="New note"></button>`;
+$('#nbar').innerHTML = `<div class="fmt" role="toolbar" aria-label="Formatting">${[['c', 'tasks', 'Checklist'], ['b', 'dots', 'Bullets'], ['h', 'head', 'Heading'], ['bold', 'bold', 'Bold'], ['underline', 'under', 'Underline'], ['photo', 'photo', 'Add a photo'], ['link', 'link', 'Link a note']].map(([k, i, t]) => `<button type="button" data-x="${k}" aria-label="${t}" title="${t}">${I(i)}</button>`).join('')}</div><button class="edit" type="button" hidden>${I('pen')}Edit</button>`;
 $$('.new').forEach(b => { b.innerHTML = I('pen'); b.onclick = create; });
 $('#nbar').addEventListener('pointerdown', e => { if (e.target.closest('[data-x]')) e.preventDefault(); }); /* formatting must not steal the cursor */
 $('#nbar').addEventListener('mousedown', e => { if (e.target.closest('[data-x]')) e.preventDefault(); });
