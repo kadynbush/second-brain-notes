@@ -8,7 +8,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'
 const h = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const uid = () => crypto.randomUUID(), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const wideQ = matchMedia('(min-width:760px)'), calm = matchMedia('(prefers-reduced-motion:reduce)'), wide = () => wideQ.matches;
-const LOOSE = 'Human/Notes/Unsorted Scraps', INBOX = 'Inbox', PLACES = [LOOSE, INBOX, 'Human/Ideas', 'Human/Journal', 'Human/Thoughts'], PICS = 'Human/Attachments';
+const LOOSE = 'Human/Notes/Unsorted Scraps', INBOX = 'Inbox', PLACES = [LOOSE, INBOX, 'Human/Ideas', 'Human/Journal', 'Human/Thoughts'], PICS = 'Human/Attachments', SHARED = 'Shared';
 const UNDO = 8000, PAGE = 60;
 
 /* ---------- storage on this device ---------- */
@@ -98,10 +98,12 @@ function V(n) {
   const s = show(n), t2 = s.replace(/ \d+$/, ''), f = L[0], c = f && f.k !== 'x' ? [clean(f.s), clean(plain(f.s))] : [];
   const titled = !!f && (c.some(x => x && (x === s || x === t2 || t2.length > 12 && x.startsWith(t2))) || clean(plain(b).slice(0, 50)) === t2);
   const rows = L.map((x, i) => ({ ...x, i })).slice(titled ? 1 : 0).filter(x => x.s.trim() || x.k === 'c');
-  v = { text: n.text, name: n.name, m: n.m, lead, tail, raws, L, titled, rows, title: titled ? plain(f.s) || s : s, tk: titled ? f : null, at: when(n), pin: pinned(n), todo: /^source:\s*Apple Notes/m.test(fm) && !/^reviewed:/m.test(fm), seen: fm.match(/^reviewed:\s*(\d{4}-\d\d-\d\d)/m)?.[1], low: (s + '\n' + n.dir + '\n' + n.text).toLowerCase(), rich: !mine(n.dir) || L.some(x => x.k === 'x' || /^\s*\|.*\|\s*$/.test(x.s)) };
+  v = { text: n.text, name: n.name, m: n.m, lead, tail, raws, L, titled, rows, title: titled ? plain(f.s) || s : s, tk: titled ? f : null, at: when(n), pin: pinned(n), todo: /^source:\s*Apple Notes/m.test(fm) && !/^reviewed:/m.test(fm), seen: fm.match(/^reviewed:\s*(\d{4}-\d\d-\d\d)/m)?.[1], low: (s + '\n' + n.dir + '\n' + n.text).toLowerCase(), rich: sideOf(n.dir) === 'machine' || L.some(x => x.k === 'x' || /^\s*\|.*\|\s*$/.test(x.s)) };
   memo.set(n, v); return v;
 }
 const mine = d => d.startsWith('Human/') || d === 'Human'; // the Inbox is where Claude's chats save, so it is on the machine side
+const ours = d => d === SHARED || d.startsWith(SHARED + '/'); // notes the owner and Claude both edit
+const sideOf = d => mine(d) ? 'me' : ours(d) ? 'shared' : 'machine', sideNow = () => at === 'claude' ? 'machine' : at === 'shared' ? 'shared' : 'me';
 const byTime = a => a.sort((x, y) => V(y).at - V(x).at);
 const loose = () => byTime(live().filter(n => n.dir === LOOSE && !V(n).todo)); // old notes still in the clean-up game wait there instead
 
@@ -112,7 +114,7 @@ const full = d => d === LOOSE ? 'Unsorted' : mine(d) ? d.split('/').pop() : d ? 
 const first_ = d => full(d).split(/,| and | & /)[0];
 let shorts = new Map();
 function name(d) { return shorts.get(d) || full(d); }
-function shade(d) { return d === LOOSE ? 'cu' : d === INBOX ? 'ci' : !mine(d) ? 'cm' : 'c' + (tint[d] ?? 0) % 16; }
+function shade(d) { return d === LOOSE ? 'cu' : d === INBOX ? 'ci' : ours(d) ? 'cs' : !mine(d) ? 'cm' : 'c' + (tint[d] ?? 0) % 16; }
 function nameFolders(save) {
   const a = dirs(true), seen = {}; a.forEach(d => seen[first_(d)] = (seen[first_(d)] || 0) + 1);
   shorts = new Map(a.map(d => [d, seen[first_(d)] > 1 && first_(d) !== full(d) ? full(d) : first_(d)]));
@@ -192,7 +194,7 @@ function menu(r, items) {
   p.onclick = e => { const b = e.target.closest('[data-i]'); if (b) { l.close(); items[b.dataset.i].fn(); } }; $('button', p).focus({ preventScroll: true });
 }
 function pick(label, now, fn) {
-  dropKeys(); const l = layer('sheet', `<h2>${label}</h2><div class="picks">${[LOOSE, ...dirs(true), INBOX].map(d => `<button type="button" data-f="${esc(d)}"${d === now ? ' aria-current="true"' : ''}>${dot(d)}<span>${d === INBOX ? 'Inbox (Machine notes)' : esc(full(d))}</span></button>`).join('')}</div>`, label);
+  dropKeys(); const l = layer('sheet', `<h2>${label}</h2><div class="picks">${[LOOSE, ...dirs(true), SHARED, INBOX].map(d => `<button type="button" data-f="${esc(d)}"${d === now ? ' aria-current="true"' : ''}>${dot(d)}<span>${d === INBOX ? 'Inbox (Machine notes)' : d === SHARED ? 'Shared with Claude' : esc(full(d))}</span></button>`).join('')}</div>`, label);
   $('.picks', l).onclick = e => { const b = e.target.closest('[data-f]'); if (b) { l.close(); fn(b.dataset.f); } };
 }
 const typing = () => document.activeElement?.matches('input:not([type=checkbox]),textarea,[contenteditable=true]');
@@ -238,13 +240,13 @@ wideQ.addEventListener('change', () => { panes.forEach(e => { e.style.transform 
 /* ---------- folders ---------- */
 let seenF = '';
 function folders() {
-  const c = {}; let m = 0, k = 0; for (const n of live()) { c[n.dir] = (c[n.dir] || 0) + 1; mine(n.dir) ? m++ : k++; }
+  const c = {}; let m = 0, k = 0, s = 0; for (const n of live()) { c[n.dir] = (c[n.dir] || 0) + 1; mine(n.dir) ? m++ : ours(n.dir) ? s++ : k++; }
   const r = (id, icon, label, x) => `<li><button type="button" data-f="${esc(id)}"${at === id ? ' aria-current="true"' : ''}>${icon}<span>${esc(label)}</span><small>${x || 0}</small></button></li>`, a = dirs();
-  const o = `<ul class="fl">${r('all', I('dots'), 'All notes', m)}${r(LOOSE, dot(LOOSE), 'Unsorted', c[LOOSE])}</ul>${a.length ? `<h2 class="g">My folders</h2><ul class="fl">${a.map(d => r(d, dot(d), wide() ? name(d) : full(d), c[d])).join('')}</ul>` : ''}${k ? `<h2 class="g">From Claude</h2><ul class="fl">${r('claude', '<i class="sw8 cm"></i>', 'Machine notes', k)}</ul>` : ''}`;
+  const o = `<ul class="fl">${r('all', I('dots'), 'All notes', m)}${r(LOOSE, dot(LOOSE), 'Unsorted', c[LOOSE])}</ul>${a.length ? `<h2 class="g">My folders</h2><ul class="fl">${a.map(d => r(d, dot(d), wide() ? name(d) : full(d), c[d])).join('')}</ul>` : ''}<h2 class="g">You and Claude</h2><ul class="fl">${r('shared', dot(SHARED), 'Shared', s)}</ul>${k ? `<h2 class="g">From Claude</h2><ul class="fl">${r('claude', '<i class="sw8 cm"></i>', 'Machine notes', k)}</ul>` : ''}`;
   if (o !== seenF) $('#fbox').innerHTML = seenF = o;
 }
-const label = () => at === 'all' ? 'Notes' : at === 'claude' ? 'Machine notes' : full(at);
-const inView = n => at === 'all' ? mine(n.dir) : at === 'claude' ? !mine(n.dir) : n.dir === at;
+const label = () => at === 'all' ? 'Notes' : at === 'claude' ? 'Machine notes' : at === 'shared' ? 'Shared' : full(at);
+const inView = n => at === 'all' ? mine(n.dir) : at === 'claude' || at === 'shared' ? sideOf(n.dir) === sideNow() : n.dir === at;
 
 /* ---------- list: short notes are shown whole, so most never need opening ---------- */
 const dash = x => ` data-k="${x.k}"${x.d ? ' data-d="1"' : ''}${x.ind ? ` data-in="${x.ind}"` : ''}`;
@@ -261,19 +263,19 @@ const pinCard = n => { const v = V(n); return `<div class="pin" role="button" ta
 function found(w) { const s = w.join(' '); return live().map(n => { const v = V(n); if (!w.every(x => v.low.includes(x))) return 0; const t = v.title.toLowerCase(); return [n, t === s ? 0 : w.every(x => t.includes(x)) ? 1 : 2]; }).filter(Boolean).sort((x, y) => x[1] - y[1] || V(y[0]).at - V(x[0]).at).map(x => x[0]); }
 let seen = '', rest = [], words = [], lastG = '';
 const rows = (a) => a.map(n => { const g = words.length ? '' : group(V(n).at), o = (g !== lastG ? `<h2 class="g">${g}</h2>` : '') + row(n, words); lastG = g; return o; }).join('');
-/** Yours or the machine's. Yours is where the app starts; going back returns to the folder you were in. */
+/** Yours, shared or the machine's. Yours is where the app starts; going back returns to the folder you were in. */
 let home_ = 'all';
-function flip(machine) { if (machine === (at === 'claude')) return; if (machine) home_ = at; at = machine ? 'claude' : home_; shown = PAGE; folders(); list(); box.scrollTop = 0; }
+function flip(to) { const now = sideNow(); if (to === now) return; if (now === 'me') home_ = at; at = to === 'machine' ? 'claude' : to === 'shared' ? 'shared' : home_; shown = PAGE; folders(); list(); box.scrollTop = 0; }
 let said = { text: '', bad: false };
 function list() {
-  $$('#side button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.side === 'machine') === (at === 'claude')));
-  words = q.trim().toLowerCase().split(/\s+/).filter(Boolean); const w = words, a = w.length ? found(w).filter(n => mine(n.dir) === (at !== 'claude')) : byTime(live().filter(inView)), pins = w.length ? [] : a.filter(n => V(n).pin); rest = w.length ? a : a.filter(n => !V(n).pin);
+  $$('#side button').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === sideNow()));
+  words = q.trim().toLowerCase().split(/\s+/).filter(Boolean); const w = words, a = w.length ? found(w).filter(n => sideOf(n.dir) === sideNow()) : byTime(live().filter(inView)), pins = w.length ? [] : a.filter(n => V(n).pin); rest = w.length ? a : a.filter(n => !V(n).pin);
   let o = `<div class="hd"><h1>${w.length ? 'Results' : esc(label())}</h1><button id="sync2" type="button"${said.bad ? ' class="bad"' : ''}>${esc(said.text)}</button></div>`; const c = w.length || at !== 'all' && at !== LOOSE ? 0 : loose().length;
   if (!w.length) o += tidyCard();
   if (c) o += `<button class="loose" type="button"><span>${c} loose note${c > 1 ? 's' : ''}</span><b>Sort</b></button>`;
   if (pins.length) o += `<h2 class="g first"><button class="fold" type="button" aria-expanded="${pinsOpen}" aria-label="Pinned, ${pinsOpen ? 'show as a strip' : 'show as a list'}">Pinned${I('down')}</button></h2>` + (pinsOpen ? pins.map(n => row(n, w)).join('') : `<div class="pins">${pins.map(pinCard).join('')}</div>`);
   lastG = ''; o += rows(rest.slice(0, shown));
-  if (!a.length) o += `<p class="none">${w.length ? 'Nothing in ' + (at === 'claude' ? 'machine' : 'your') + ' notes matches “' + esc(q.trim()) + '”.' : !notes.size && conf ? 'Copying your notes to this device…' : !notes.size ? 'No notes on this device yet.' : at === 'claude' ? 'No machine notes yet.' : 'This folder is empty. Press the yellow button to write the first note.'}</p>`;
+  if (!a.length) o += `<p class="none">${w.length ? 'Nothing in ' + ({ me: 'your', shared: 'shared', machine: 'machine' })[sideNow()] + ' notes matches “' + esc(q.trim()) + '”.' : !notes.size && conf ? 'Copying your notes to this device…' : !notes.size ? 'No notes on this device yet.' : at === 'claude' ? 'No machine notes yet.' : at === 'shared' ? 'No shared notes yet. Notes here are ones you and Claude both edit. Press the yellow button to write one.' : 'This folder is empty. Press the yellow button to write the first note.'}</p>`;
   if (o === seen) return; seen = o; swiped = null; const px = $('.pins', box)?.scrollLeft || 0, y = box.scrollTop; box.innerHTML = o; const p = $('.pins', box); if (p) p.scrollLeft = px; box.scrollTop = y; dress(box);
 }
 /** Adds the next notes as you near the end, without disturbing the ones already there. */
@@ -392,7 +394,7 @@ function closed() { ed = null; cur = null; nbox.replaceChildren(); if (!wide() &
 function visit(n) { if (cur !== n || !nbox.firstChild) open(n); nav(2); }
 function follow(f) { const n = live().find(n => base(n) === f) || live().find(n => base(n).toLowerCase() === f.toLowerCase()); n ? visit(n) : toast('There’s no note called ' + f + ' yet.'); }
 /* nothing here may wait: iPhones only open the keyboard straight from a tap */
-function create() { sortShut(); tidyShut(); if (at === 'claude') at = 'all'; const n = fresh({ dir: mine(at) && at !== 'all' && at !== 'claude' ? at : LOOSE, name: stamp() + 'Untitled.md' }); open(n, { isNew: true }); nav(2); caretEnd(ed.e); fitFor(); }
+function create() { sortShut(); tidyShut(); if (at === 'claude') at = 'all'; const n = fresh({ dir: at === 'shared' ? SHARED : mine(at) && at !== 'all' && at !== 'claude' ? at : LOOSE, name: stamp() + 'Untitled.md' }); open(n, { isNew: true }); nav(2); caretEnd(ed.e); fitFor(); }
 
 /* photos and links to other notes */
 let spot = null;
@@ -403,7 +405,7 @@ $('#photo').onchange = async e => {
 };
 function linkNote() {
   const l = layer('sheet', '<h2>Link a note</h2><input class="seek" placeholder="Find a note" aria-label="Find a note" autocomplete="off"><div class="hits"></div>', 'Link a note'), s = $('.seek', l), hits = $('.hits', l);
-  const draw = () => { const w = s.value.toLowerCase().split(/\s+/).filter(Boolean), a = (w.length ? found(w) : byTime(live().filter(n => mine(n.dir)))).filter(n => n !== cur).slice(0, 7); hits.innerHTML = a.map(n => `<button type="button" data-id="${n.k}">${esc(V(n).title)}</button>`).join('') || '<p class="none">No note matches that.</p>'; };
+  const draw = () => { const w = s.value.toLowerCase().split(/\s+/).filter(Boolean), a = (w.length ? found(w) : byTime(live().filter(n => sideOf(n.dir) !== 'machine'))).filter(n => n !== cur).slice(0, 7); hits.innerHTML = a.map(n => `<button type="button" data-id="${n.k}">${esc(V(n).title)}</button>`).join('') || '<p class="none">No note matches that.</p>'; };
   draw(); s.oninput = draw; s.focus({ preventScroll: true }); hits.onclick = v => { const n = notes.get(v.target.closest('[data-id]')?.dataset.id); if (!n) return; l.close(); if (ed) insert(block({ k: 'p', s: `[[${base(n)}${show(n) !== base(n) ? '|' + show(n) : ''}]]` })); };
 }
 
@@ -708,7 +710,7 @@ $('#ffind').onclick = () => { show_('all'); $('#q').focus({ preventScroll: true 
 let qt; $('#q').oninput = e => { q = e.target.value; $('#qx').hidden = !q; clearTimeout(qt); qt = setTimeout(() => { shown = PAGE; list(); box.scrollTop = 0; }, 90); };
 $('#q').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('#qx').onclick = () => { clearTimeout(qt); q = $('#q').value = ''; $('#qx').hidden = true; shown = PAGE; list(); };
-$('#side').onclick = e => { const b = e.target.closest('[data-side]'); if (b) flip(b.dataset.side === 'machine'); };
+$('#side').onclick = e => { const b = e.target.closest('[data-side]'); if (b) flip(b.dataset.side); };
 $('#sync').onclick = () => settings(); $('#lbox').addEventListener('click', e => { if (e.target.closest('#sync2')) settings(); });
 document.addEventListener('selectionchange', () => { if (document.documentElement.classList.contains('kb')) keepCaret(); });
 addEventListener('keydown', e => {
